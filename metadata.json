@@ -1,0 +1,6 @@
+{
+  "name": "CabLedger",
+  "description": "UK Private Hire and Uber earnings, shift, fuel, and expense tracker with offline storage, ML Kit receipt scanning, HMRC-ready exports, and backup tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
