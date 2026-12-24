@@ -36,6 +36,13 @@ data class DashboardUiState(
     val isCurrentWeekPaused: Boolean = false
 )
 
+data class CalculatorDataSnapshot(
+    val earnings: List<EarningsEntity> = emptyList(),
+    val shifts: List<com.example.data.local.ShiftWithBlocks> = emptyList(),
+    val fuel: List<FuelFillupEntity> = emptyList(),
+    val recurringCosts: List<RecurringCostEntity> = emptyList()
+)
+
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class MainViewModel(
     val repository: CabLedgerRepository,
@@ -77,6 +84,20 @@ class MainViewModel(
     ) { earnings, shifts, fuel, expenses ->
         buildActivityList(earnings, shifts, fuel, expenses)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val calculatorData: StateFlow<CalculatorDataSnapshot> = combine(
+        allEarnings,
+        allShifts,
+        allFuel,
+        recurringCosts
+    ) { earnings, shifts, fuel, recurring ->
+        CalculatorDataSnapshot(
+            earnings = earnings,
+            shifts = shifts,
+            fuel = fuel,
+            recurringCosts = recurring
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CalculatorDataSnapshot())
 
     val dashboardState: StateFlow<DashboardUiState> = combine(
         _periodType,

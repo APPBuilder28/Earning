@@ -184,4 +184,146 @@ class CabLedgerLogicTest {
         assertEquals("2026-12-23", metrics.latestFillupDate)
         assertEquals(7.5, metrics.latestFillupMpl!!, 0.01)
     }
+
+    @Test
+    fun earningsGoalCalculatorUsesDailyMilesAndFuelRate() {
+        val earnings = listOf(
+            com.example.data.local.EarningsEntity(
+                id = 1,
+                date = "2026-12-22",
+                amountGbp = 200.0,
+                source = "Uber",
+                milesDriven = 100.0 // £2.00/mi
+            )
+        )
+        val shifts = listOf(
+            com.example.data.local.ShiftWithBlocks(
+                shift = com.example.data.local.ShiftEntity(
+                    id = 1,
+                    anchorDate = "2026-12-22",
+                    totalMinutes = 480 // 8h -> £25/hr
+                ),
+                blocks = emptyList()
+            )
+        )
+        val fuel = listOf(
+            com.example.data.local.FuelFillupEntity(
+                id = 1,
+                date = "2026-12-22",
+                totalGbp = 60.0,
+                pricePerLitreGbp = 1.50,
+                litresAdded = 40.0,
+                rangeBeforeMi = 50.0,
+                rangeAfterMi = 350.0,
+                milesGained = 300.0 // 20.0p/mi -> 10% of £2.00/mi earnings
+            )
+        )
+        val recurring = listOf(
+            RecurringCostEntity(
+                id = 1,
+                type = RecurringTypes.VEHICLE_RENTAL,
+                weeklyAmountGbp = 210.0, // £30/day
+                startDate = "2026-12-01",
+                isActive = true
+            )
+        )
+
+        val rates = com.example.domain.EarningsGoalCalculator.computeRates(
+            allEarnings = earnings,
+            allShifts = shifts,
+            allFuel = fuel,
+            recurringCosts = recurring,
+            scope = com.example.domain.GoalDataScope.ALL_TIME,
+            today = LocalDate.of(2026, 12, 23)
+        )
+        assertTrue(rates.fuelUsesDailyMilesMethod)
+        assertEquals(25.0, rates.grossPerHourGbp!!, 0.01)
+        assertEquals(2.0, rates.earningsPerMileGbp!!, 0.01)
+        assertEquals(20.0, rates.fuelPencePerMile!!, 0.01)
+        assertEquals(0.10, rates.fuelRatioOfEarnings!!, 0.001)
+        assertEquals(30.0, rates.dailyFixedCostGbp, 0.01)
+
+        // Gross target £250 -> 10h, 125 mi, £25 fuel, 16.67L, £225 left after fuel
+        val grossEst = com.example.domain.EarningsGoalCalculator.calculateEstimate(
+            targetAmountGbp = 250.0,
+            mode = com.example.domain.GoalTargetMode.GROSS,
+            includeDailyFixed = false,
+            rates = rates
+        )!!
+        assertEquals(600, grossEst.minutesNeeded)
+        assertEquals(125.0, grossEst.estimatedMiles!!, 0.01)
+        assertEquals(25.0, grossEst.estimatedFuelCostGbp!!, 0.01)
+        assertEquals(25.0 / 1.50, grossEst.estimatedLitres!!, 0.01)
+        assertEquals(225.0, grossEst.estimatedAfterFuelGbp!!, 0.01)
+
+        // After-fuel target £180 + £30 daily fixed = £210 net -> / 0.9 = £233.33 gross
+        val netEst = com.example.domain.EarningsGoalCalculator.calculateEstimate(
+            targetAmountGbp = 180.0,
+            mode = com.example.domain.GoalTargetMode.AFTER_FUEL,
+            includeDailyFixed = true,
+            rates = rates
+        )!!
+        assertEquals(210.0 / 0.9, netEst.grossNeededGbp, 0.01)
+        assertEquals(netEst.grossNeededGbp - 210.0, netEst.estimatedFuelCostGbp!!, 0.01)
+        assertEquals(180.0, netEst.estimatedNetAfterFixedGbp!!, 0.01)
+    }
+
+    @Test
+    fun earningsGoalCalculatorHandlesFallbackAndEmptyData() {
+        val emptyRates = com.example.domain.EarningsGoalCalculator.computeRates(
+            allEarnings = emptyList(),
+            allShifts = emptyList(),
+            allFuel = emptyList(),
+            recurringCosts = emptyList(),
+            scope = com.example.domain.GoalDataScope.ALL_TIME
+        )
+        assertFalse(emptyRates.hasHourlyRate)
+        assertFalse(emptyRates.hasFuelEstimate)
+        assertNull(emptyRates.grossPerHourGbp)
+        assertNull(emptyRates.fuelRatioOfEarnings)
+
+        // No Daily Miles -> falls back to fuel / earnings ratio
+        val ratesNoMiles = com.example.domain.EarningsGoalCalculator.computeRates(
+            allEarnings = listOf(
+                com.example.data.local.EarningsEntity(
+                    id = 1,
+                    date = "2026-12-22",
+                    amountGbp = 400.0,
+                    source = "Bolt",
+                    milesDriven = 0.0
+                )
+            ),
+            allShifts = listOf(
+                com.example.data.local.ShiftWithBlocks(
+                    shift = com.example.data.local.ShiftEntity(id = 1, anchorDate = "2026-12-22", totalMinutes = 960),
+                    blocks = emptyList()
+                )
+            ),
+            allFuel = listOf(
+                com.example.data.local.FuelFillupEntity(
+                    id = 1,
+                    date = "2026-12-22",
+                    totalGbp = 80.0,
+                    pricePerLitreGbp = 1.40,
+                    litresAdded = 57.14,
+                    rangeBeforeMi = 20.0,
+                    rangeAfterMi = 420.0,
+                    milesGained = 400.0
+                )
+            ),
+            recurringCosts = emptyList(),
+            scope = com.example.domain.GoalDataScope.ALL_TIME
+        )
+        assertFalse(ratesNoMiles.fuelUsesDailyMilesMethod)
+        assertEquals(0.20, ratesNoMiles.fuelRatioOfEarnings!!, 0.001)
+        val est = com.example.domain.EarningsGoalCalculator.calculateEstimate(
+            targetAmountGbp = 200.0,
+            mode = com.example.domain.GoalTargetMode.GROSS,
+            includeDailyFixed = false,
+            rates = ratesNoMiles
+        )!!
+        assertEquals(480, est.minutesNeeded) // £200 / £25/hr = 8h
+        assertEquals(40.0, est.estimatedFuelCostGbp!!, 0.01) // 20% of £200
+        assertNull(est.estimatedMiles) // omitted when Daily Miles aren't logged
+    }
 }

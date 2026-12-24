@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.ReceiptLong
@@ -55,6 +57,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.ActivityItem
 import com.example.ui.components.ReceiptPreviewDialog
 import com.example.ui.screens.ActivityScreen
+import com.example.ui.screens.CalculatorScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.ReportsExportScreen
 import com.example.ui.screens.SettingsScreen
@@ -74,6 +77,7 @@ import com.example.ui.theme.TextSecondary
 object Routes {
     const val DASHBOARD = "dashboard"
     const val ACTIVITY = "activity"
+    const val CALCULATOR = "calculator"
     const val REPORTS = "reports"
     const val SETTINGS = "settings"
 }
@@ -128,6 +132,7 @@ private fun CabLedgerRoot(
 
     val dashboardState by viewModel.dashboardState.collectAsStateWithLifecycle()
     val allActivity by viewModel.allActivity.collectAsStateWithLifecycle()
+    val calculatorData by viewModel.calculatorData.collectAsStateWithLifecycle()
     val recurringCosts by viewModel.recurringCosts.collectAsStateWithLifecycle()
     val pausedWeeks by viewModel.pausedWeeks.collectAsStateWithLifecycle()
     val lastBackupIso by viewModel.lastBackupIso.collectAsStateWithLifecycle()
@@ -139,8 +144,9 @@ private fun CabLedgerRoot(
 
     val navItems = remember {
         listOf(
-            NavDestination(Routes.DASHBOARD, "Dashboard", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
+            NavDestination(Routes.DASHBOARD, "Home", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
             NavDestination(Routes.ACTIVITY, "Activity", Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong),
+            NavDestination(Routes.CALCULATOR, "Calc", Icons.Filled.Calculate, Icons.Outlined.Calculate),
             NavDestination(Routes.REPORTS, "Reports", Icons.Filled.FileDownload, Icons.Outlined.FileDownload),
             NavDestination(Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
         )
@@ -257,6 +263,14 @@ private fun CabLedgerRoot(
                         onReceiptClick = { uri, type -> previewReceipt = uri to type },
                         onCloseDatabase = onCloseDatabase,
                         onDatabaseRestored = viewModel::onDatabaseRestored
+                    )
+                }
+
+                composable(Routes.CALCULATOR) {
+                    CalculatorScreen(
+                        data = calculatorData,
+                        onAddEarnings = { activeSheet = ActiveSheet.Earnings() },
+                        onAddFuel = { activeSheet = ActiveSheet.Fuel() }
                     )
                 }
 

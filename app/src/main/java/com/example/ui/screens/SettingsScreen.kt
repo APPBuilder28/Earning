@@ -258,7 +258,7 @@ fun SettingsScreen(
                         Text("Recurring Weekly Vehicle Costs", style = MaterialTheme.typography.titleMedium)
                     }
                     Text(
-                        text = "Prorated daily (÷7) in Daily & Monthly views; charged directly in Weekly (Mon–Sun) view unless paused.",
+                        text = "Prorated daily (÷7) across active days in Daily & Monthly views; charged directly in Weekly (Mon–Sun) view unless paused.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
